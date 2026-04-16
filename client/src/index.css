@@ -219,6 +219,43 @@ html {
   overflow-x: auto;
 }
 
+.cc-wterm {
+  --term-fg: color-mix(in oklch, var(--foreground) 92%, white 8%);
+  --term-bg: transparent;
+  --term-cursor: color-mix(in oklch, var(--foreground) 68%, var(--background) 32%);
+  --term-color-0: oklch(0.25 0.01 286);
+  --term-color-1: oklch(0.63 0.22 26);
+  --term-color-2: oklch(0.72 0.17 145);
+  --term-color-3: oklch(0.82 0.15 86);
+  --term-color-4: oklch(0.66 0.16 248);
+  --term-color-5: oklch(0.69 0.18 325);
+  --term-color-6: oklch(0.74 0.11 215);
+  --term-color-7: color-mix(in oklch, var(--foreground) 92%, white 8%);
+  --term-color-8: oklch(0.56 0.02 286);
+  --term-color-9: oklch(0.7 0.19 24);
+  --term-color-10: oklch(0.8 0.14 145);
+  --term-color-11: oklch(0.88 0.12 92);
+  --term-color-12: oklch(0.76 0.14 245);
+  --term-color-13: oklch(0.77 0.16 323);
+  --term-color-14: oklch(0.81 0.1 215);
+  --term-color-15: oklch(0.97 0.01 286);
+  --term-font-family: "JetBrains Mono", "Menlo", "Consolas", "DejaVu Sans Mono", "Courier New", monospace;
+  --term-font-size: calc(11px * var(--app-font-scale));
+  --term-line-height: 1.45;
+  --term-row-height: calc(1rem * var(--app-font-scale));
+  padding: 0.5rem;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  background:
+    radial-gradient(circle at top right, color-mix(in oklch, var(--muted) 40%, transparent), transparent 38%),
+    linear-gradient(180deg, color-mix(in oklch, var(--background) 94%, black 6%), color-mix(in oklch, var(--background) 90%, black 10%));
+}
+
+.cc-wterm.has-scrollback {
+  height: 100%;
+}
+
 /* Markdown body (marked output for the file editor preview) */
 .markdown-body {
   color: var(--foreground);

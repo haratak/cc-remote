@@ -319,6 +319,7 @@ function createStreamPayload(rawContent, provider, options = {}) {
   return {
     target: options.target || currentTarget,
     mode: options.mode || 'replace',
+    ansi: rawContent,
     html: ansiToHtml(rawContent),
     plain,
     provider,

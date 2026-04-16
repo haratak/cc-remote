@@ -23,6 +23,7 @@ import {
 import { FileBrowser } from "@/components/file-browser";
 import { FileEditor } from "@/components/file-editor";
 import { FileManager } from "@/components/file-manager";
+import { WTermTerminal } from "@/components/wterm-terminal";
 
 declare const __BUILD_VERSION__: string;
 import { CommandPalette } from "@/components/command-palette";
@@ -30,7 +31,9 @@ import { NewSession } from "@/components/new-session";
 
 type Provider = "claude" | "codex" | "gemini" | "unknown";
 const FONT_SCALE_STORAGE_KEY = "cc-remote-font-scale";
+const TERMINAL_RENDERER_STORAGE_KEY = "cc-remote-terminal-renderer";
 const FONT_SCALE_OPTIONS = [0.9, 1, 1.1, 1.2, 1.3] as const;
+type TerminalRenderer = "legacy" | "wterm";
 
 const PROVIDER_META: Record<Provider, { label: string; shortLabel: string; className: string }> = {
   claude: {
@@ -70,6 +73,11 @@ function getInitialFontScaleIndex(): number {
   return index >= 0 ? index : 1;
 }
 
+function getInitialTerminalRenderer(): TerminalRenderer {
+  if (typeof window === "undefined") return "legacy";
+  return window.localStorage.getItem(TERMINAL_RENDERER_STORAGE_KEY) === "wterm" ? "wterm" : "legacy";
+}
+
 interface SystemStats {
   cpu: { temp: number | null; usage: number };
   mem: { totalMB: number; usedMB: number; usagePercent: number };
@@ -80,6 +88,7 @@ interface SystemStats {
 interface StreamData {
   target: string;
   mode: "replace" | "append";
+  ansi: string;
   html: string;
   plain: string;
   provider: Provider;
@@ -98,6 +107,7 @@ function mergeStreamData(current: StreamData | null, incoming: StreamData): Stre
     return {
       ...incoming,
       mode: "replace",
+      ansi: `${current.ansi || ""}${incoming.ansi || ""}`,
       html: current.html + incoming.html,
       plain: `${current.plain || ""}${incoming.plain || ""}`,
     };
@@ -106,6 +116,7 @@ function mergeStreamData(current: StreamData | null, incoming: StreamData): Stre
   return {
     ...incoming,
     mode: "append",
+    ansi: `${current.ansi || ""}${incoming.ansi || ""}`,
     html: current.html + incoming.html,
     plain: `${current.plain || ""}${incoming.plain || ""}`,
   };
@@ -163,6 +174,9 @@ export default function App() {
   } | null>(null);
   const [connected, setConnected] = useState(false);
   const [terminalHtml, setTerminalHtml] = useState("");
+  const [terminalFrame, setTerminalFrame] = useState<StreamData | null>(null);
+  const [terminalRenderer, setTerminalRenderer] = useState<TerminalRenderer>(getInitialTerminalRenderer);
+  const [terminalResetVersion, setTerminalResetVersion] = useState(0);
   const [needsApproval, setNeedsApproval] = useState(false);
   const [approvalCommand, setApprovalCommand] = useState("");
   const [approvalOptions, setApprovalOptions] = useState(3);
@@ -192,6 +206,7 @@ export default function App() {
   const fontScale = FONT_SCALE_OPTIONS[fontScaleIndex];
   const draftTargetKey = activePaneTarget || currentTarget || "__global__";
   const inputText = inputDrafts[draftTargetKey] || "";
+  const isWTermRenderer = terminalRenderer === "wterm";
 
   useEffect(() => {
     activePaneTargetRef.current = activePaneTarget;
@@ -256,6 +271,7 @@ export default function App() {
   }, []);
 
   const applyStreamData = useCallback((data: StreamData) => {
+    setTerminalFrame(data);
     applyTerminalHtml(data);
     applyApprovalState(data);
   }, [applyTerminalHtml, applyApprovalState]);
@@ -343,6 +359,7 @@ export default function App() {
         pendingStreamDataRef.current = null;
         // flushSync ensures the DOM is committed before we read scrollHeight
         flushSync(() => {
+          setTerminalFrame(normalizedData);
           applyTerminalHtml(normalizedData);
         });
         // Auto-scroll to bottom after the new HTML is in the DOM
@@ -423,6 +440,11 @@ export default function App() {
     document.documentElement.style.setProperty("--app-font-scale", String(fontScale));
     window.localStorage.setItem(FONT_SCALE_STORAGE_KEY, String(fontScale));
   }, [fontScale]);
+
+  useEffect(() => {
+    window.localStorage.setItem(TERMINAL_RENDERER_STORAGE_KEY, terminalRenderer);
+    if (terminalRenderer === "wterm") setShowScrollToLatest(false);
+  }, [terminalRenderer]);
 
   const handleScroll = () => {
     updateScrollToLatestHint();
@@ -527,6 +549,8 @@ export default function App() {
     pauseStreamRef.current = false;
     setShowScrollToLatest(false);
     setTerminalHtml("");
+    setTerminalFrame(null);
+    setTerminalResetVersion((current) => current + 1);
     setNeedsApproval(false);
     setApprovalCommand("");
     setApprovalOptions(3);
@@ -552,6 +576,8 @@ export default function App() {
     setShowScrollToLatest(false);
     pauseStreamRef.current = true;
     setTerminalHtml("");
+    setTerminalFrame(null);
+    setTerminalResetVersion((current) => current + 1);
     setNeedsApproval(false);
     setApprovalCommand("");
     setApprovalOptions(3);
@@ -576,6 +602,9 @@ export default function App() {
     forceNextFlushRef.current = true;
     pauseStreamRef.current = false;
     setShowScrollToLatest(false);
+    setTerminalHtml("");
+    setTerminalFrame(null);
+    setTerminalResetVersion((current) => current + 1);
     setNeedsApproval(false);
     setApprovalCommand("");
     setApprovalOptions(3);
@@ -642,6 +671,24 @@ export default function App() {
           <Badge variant="outline" className={`text-[0.625rem] font-mono ${providerMeta.className}`}>
             {providerMeta.label}
           </Badge>
+          <div className="flex items-center rounded-full border bg-muted/60 p-0.5">
+            <Button
+              size="sm"
+              variant={terminalRenderer === "legacy" ? "secondary" : "ghost"}
+              className="h-6 rounded-full px-2 text-[0.625rem] font-mono"
+              onClick={() => setTerminalRenderer("legacy")}
+            >
+              HTML
+            </Button>
+            <Button
+              size="sm"
+              variant={terminalRenderer === "wterm" ? "secondary" : "ghost"}
+              className="h-6 rounded-full px-2 text-[0.625rem] font-mono"
+              onClick={() => setTerminalRenderer("wterm")}
+            >
+              WTERM
+            </Button>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <div className="flex items-center rounded-full border bg-muted/60 p-0.5">
@@ -731,12 +778,28 @@ export default function App() {
       <div className={viewMode === "terminal" && !editorFile ? "flex flex-col flex-1 min-h-0" : "hidden"}>
       {/* Terminal */}
       <div className="relative flex-1 min-h-0">
-        <div
-          ref={terminalRef}
-          onScroll={handleScroll}
-          className="h-full overflow-y-auto overflow-anchor-none p-2 font-mono text-[0.6875rem] leading-relaxed whitespace-pre-wrap break-all [overflow-anchor:none]"
-          dangerouslySetInnerHTML={{ __html: terminalHtml }}
-        />
+        {isWTermRenderer ? (
+          <div ref={terminalRef} className="h-full overflow-hidden">
+            <WTermTerminal
+              key={`${activePaneTarget || currentTarget || "none"}:${terminalResetVersion}`}
+              frame={terminalFrame}
+            />
+          </div>
+        ) : (
+          <div
+            ref={terminalRef}
+            onScroll={handleScroll}
+            className="h-full overflow-y-auto overflow-anchor-none p-2 font-mono text-[0.6875rem] leading-relaxed whitespace-pre-wrap break-all [overflow-anchor:none]"
+            dangerouslySetInnerHTML={{ __html: terminalHtml }}
+          />
+        )}
+        {isWTermRenderer && (
+          <div className="pointer-events-none absolute left-3 top-3 z-10">
+            <div className="inline-flex items-center rounded-full border bg-background/90 px-2 py-1 text-[0.625rem] font-mono text-muted-foreground backdrop-blur-sm">
+              WTERM PREVIEW
+            </div>
+          </div>
+        )}
         {switchingState && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center p-2">
             <div className="inline-flex items-center gap-2 rounded-md border bg-background/95 px-3 py-1.5 text-xs font-mono text-muted-foreground shadow-sm backdrop-blur-sm">
@@ -745,7 +808,7 @@ export default function App() {
             </div>
           </div>
         )}
-        {showScrollToLatest && (
+        {!isWTermRenderer && showScrollToLatest && (
           <Button
             type="button"
             size="sm"
