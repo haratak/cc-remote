@@ -1,0 +1,5 @@
+client/node_modules/
+client/dist/
+.claude/
+.codex
+.DS_Store
