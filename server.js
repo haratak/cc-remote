@@ -1154,10 +1154,12 @@ function handleStatus(res) {
       `tmux display-message -t ${escapeShell(resolvedTarget)} -p '#{session_name}:#{window_index}:#{window_name}:#{pane_current_command}'`,
       { encoding: 'utf-8', timeout: 5000 }
     );
-    const plain = stripAnsi(getPaneText(resolvedTarget));
+    const capture = getPaneText(resolvedTarget);
+    const plain = stripAnsi(capture);
     const [session, windowIndex, windowName, command] = output.trim().split(':');
     const provider = getProviderForTarget(resolvedTarget, command);
     const approvalState = parseApprovalState(provider, plain);
+    const currentFrame = createStreamPayload(capture, provider, { mode: 'replace', target: resolvedTarget });
     res.writeHead(200, jsonHeaders);
     res.end(JSON.stringify({
       session,
@@ -1170,6 +1172,7 @@ function handleStatus(res) {
       needsApproval: approvalState.needsApproval,
       approvalOptions: approvalState.approvalOptions,
       approvalCommand: approvalState.approvalCommand,
+      terminalFrame: currentFrame,
     }));
   } catch (e) {
     res.writeHead(500, jsonHeaders);

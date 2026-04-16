@@ -163,6 +163,7 @@ interface StatusData {
   needsApproval: boolean;
   approvalOptions: number;
   approvalCommand: string;
+  terminalFrame?: StreamData | null;
 }
 
 type DraftUpdater = string | ((current: string) => string);
@@ -242,6 +243,9 @@ export default function App() {
           ...data,
           provider: normalizeProvider(data.provider),
           resolvedTarget: data.resolvedTarget || data.currentTarget,
+          terminalFrame: data.terminalFrame
+            ? { ...data.terminalFrame, provider: normalizeProvider(data.terminalFrame.provider) }
+            : null,
         };
         setStatus(normalized);
         setCurrentTarget(normalized.currentTarget);
@@ -250,6 +254,10 @@ export default function App() {
         setNeedsApproval(normalized.needsApproval);
         setApprovalOptions(normalized.needsApproval ? normalized.approvalOptions || 3 : 3);
         setApprovalCommand(normalized.needsApproval ? normalized.approvalCommand || "" : "");
+        if (normalized.terminalFrame) {
+          setTerminalFrame(normalized.terminalFrame);
+          setTerminalHtml(normalized.terminalFrame.html);
+        }
         pauseStreamRef.current = false;
       }
     } catch {}

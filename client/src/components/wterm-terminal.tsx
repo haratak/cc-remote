@@ -5,6 +5,7 @@ interface WTermFrame {
   target: string;
   mode: "replace" | "append";
   ansi: string;
+  plain: string;
 }
 
 interface WTermTerminalProps {
@@ -30,14 +31,14 @@ export function WTermTerminal({ frame }: WTermTerminalProps) {
     lastFrameRef.current = frame;
 
     if (shouldReset) {
-      queuedFramesRef.current = frame.ansi ? [frame] : [];
+      queuedFramesRef.current = frame.plain ? [frame] : [];
       setInstanceKey((current) => current + 1);
       return;
     }
 
     const terminal = terminalRef.current;
     if (terminal?.instance) {
-      if (frame.ansi) terminal.write(frame.ansi);
+      if (frame.plain) terminal.write(frame.plain);
       return;
     }
 
@@ -56,7 +57,7 @@ export function WTermTerminal({ frame }: WTermTerminalProps) {
         if (!terminal) return;
 
         for (const queued of queuedFramesRef.current) {
-          if (queued.ansi) terminal.write(queued.ansi);
+          if (queued.plain) terminal.write(queued.plain);
         }
         queuedFramesRef.current = [];
       }}
